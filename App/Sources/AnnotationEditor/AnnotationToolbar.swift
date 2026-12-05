@@ -131,7 +131,8 @@ struct AnnotationToolbar: View {
                     selection: $arrowHead,
                     itemWidth: 34,
                     help: "Arrow Style",
-                    itemHelp: { _ in Text("Arrow Style") }
+                    itemHelp: { _ in Text("Arrow Style") },
+                    collapsible: true
                 ) { style in
                     ArrowHeadGlyph(style: style)
                 }

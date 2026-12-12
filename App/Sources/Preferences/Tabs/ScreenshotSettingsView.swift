@@ -1,6 +1,5 @@
 // App/Sources/Preferences/Tabs/ScreenshotSettingsView.swift
 import SwiftUI
-import UniformTypeIdentifiers
 import AnnotationKit
 import SharedKit
 
@@ -165,7 +164,7 @@ struct ScreenshotSettingsView: View {
                 }
             }
 
-            SettingGroup(title: "Toolbar Tools") {
+            SettingGroup(title: "Annotate Window Toolbar") {
                 AnnotationToolbarToolsSettings()
             }
 
@@ -418,280 +417,46 @@ struct ScreenshotSettingsView: View {
     }
 }
 
-
-/// Settings card listing every annotation tool in toolbar order. Rows can be
-/// dragged or moved with the arrow buttons to reorder the toolbar, and each
-/// has a "show in toolbar" toggle; unchecked tools move under the chevron.
+/// Order and visibility of the Annotate window toolbar tools. Unchecked tools
+/// move under the chevron at the end of the tool group.
 private struct AnnotationToolbarToolsSettings: View {
     @AppStorage(AppSettings.annotationHiddenToolsKey) private var hiddenToolsRaw = ""
     @AppStorage(AppSettings.annotationToolOrderKey) private var toolOrderRaw = ""
-    @State private var draggedTool: AnnotationTool?
-
-    private var orderedTools: [AnnotationTool] {
-        AnnotationToolVisibility.orderedTools(from: toolOrderRaw)
-    }
 
     var body: some View {
-        SettingCard {
-            HStack(alignment: .top, spacing: 12) {
-                Text("Drag tools or use the arrows to reorder them. Hidden tools move under the chevron at the end of the tool group. You can also right-click a tool in the editor to hide or show it.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Reset") {
-                    toolOrderRaw = ""
-                    hiddenToolsRaw = ""
-                }
-                .controlSize(.small)
-                .disabled(toolOrderRaw.isEmpty && hiddenToolsRaw.isEmpty)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-
-            ForEach(Array(orderedTools.enumerated()), id: \.element) { index, tool in
-                VStack(spacing: 0) {
-                    Divider()
-                        .background(Color.white.opacity(0.06))
-                    row(for: tool, index: index)
-                }
-                .onDrag {
-                    draggedTool = tool
-                    return NSItemProvider(object: tool.rawValue as NSString)
-                }
-                .onDrop(
-                    of: [.plainText],
-                    delegate: ToolReorderDropDelegate(target: tool, draggedTool: $draggedTool, moveTool: moveTool)
-                )
-            }
-        }
-    }
-
-    private func row(for tool: AnnotationTool, index: Int) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.tertiary)
+        ReorderableVisibilityList(
+            layout: AnnotationTool.toolbarLayout,
+            orderRaw: $toolOrderRaw,
+            hiddenRaw: $hiddenToolsRaw,
+            hint: "Drag tools or use the arrows to reorder them. Hidden tools move under the chevron at the end of the tool group. You can also right-click a tool in the editor to hide or show it."
+        ) { tool in
             AnnotationToolGlyph(tool: tool)
                 .frame(width: 22)
             Text(tool.localizedToolName)
                 .font(.system(size: 13))
-            Spacer()
-            Button { move(tool, by: -1) } label: {
-                Image(systemName: "chevron.up")
-            }
-            .buttonStyle(.borderless)
-            .disabled(index == 0)
-            .help("Move Up")
-            Button { move(tool, by: 1) } label: {
-                Image(systemName: "chevron.down")
-            }
-            .buttonStyle(.borderless)
-            .disabled(index == orderedTools.count - 1)
-            .help("Move Down")
-            Toggle("", isOn: visibilityBinding(for: tool))
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .labelsHidden()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(draggedTool == tool ? Color.accentColor.opacity(0.12) : Color.clear)
-        .contentShape(Rectangle())
-    }
-
-    private func visibilityBinding(for tool: AnnotationTool) -> Binding<Bool> {
-        Binding(
-            get: { !AnnotationToolVisibility.hiddenTools(from: hiddenToolsRaw).contains(tool) },
-            set: { isVisible in
-                var hidden = AnnotationToolVisibility.hiddenTools(from: hiddenToolsRaw)
-                if isVisible { hidden.remove(tool) } else { hidden.insert(tool) }
-                hiddenToolsRaw = AnnotationToolVisibility.rawValue(for: hidden)
-            }
-        )
-    }
-
-    private func move(_ tool: AnnotationTool, by offset: Int) {
-        var tools = orderedTools
-        guard let from = tools.firstIndex(of: tool) else { return }
-        let to = min(max(from + offset, 0), tools.count - 1)
-        guard to != from else { return }
-        tools.remove(at: from)
-        tools.insert(tool, at: to)
-        toolOrderRaw = AnnotationToolVisibility.rawValue(forOrder: tools)
-    }
-
-    private func moveTool(_ tool: AnnotationTool, to target: AnnotationTool) {
-        var tools = orderedTools
-        guard let from = tools.firstIndex(of: tool),
-              let to = tools.firstIndex(of: target),
-              from != to else { return }
-        tools.remove(at: from)
-        tools.insert(tool, at: to)
-        toolOrderRaw = AnnotationToolVisibility.rawValue(forOrder: tools)
-    }
-}
-
-/// Live reordering while a tool row is dragged over another row.
-private struct ToolReorderDropDelegate: DropDelegate {
-    let target: AnnotationTool
-    @Binding var draggedTool: AnnotationTool?
-    let moveTool: (AnnotationTool, AnnotationTool) -> Void
-
-    func dropEntered(info: DropInfo) {
-        guard let dragged = draggedTool, dragged != target else { return }
-        withAnimation(.easeInOut(duration: 0.15)) {
-            moveTool(dragged, target)
-        }
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        draggedTool = nil
-        return true
     }
 }
 
 
-/// Settings card listing the Annotate toolbar action buttons in toolbar
-/// order. Rows can be dragged or moved with the arrow buttons to reorder the
-/// buttons, and each has a "show in toolbar" toggle. Keyboard shortcuts keep
-/// working for hidden buttons.
+/// Order and visibility of the Annotate toolbar action buttons. Keyboard
+/// shortcuts keep working for hidden buttons.
 private struct AnnotationToolbarActionsSettings: View {
     @AppStorage(AppSettings.annotationActionOrderKey) private var orderRaw = ""
     @AppStorage(AppSettings.annotationHiddenActionsKey) private var hiddenRaw = ""
-    @State private var draggedAction: AnnotationToolbarAction?
-
-    private var orderedActions: [AnnotationToolbarAction] {
-        AnnotationToolbarActionLayout.orderedActions(from: orderRaw)
-    }
 
     var body: some View {
-        SettingCard {
-            HStack(alignment: .top, spacing: 12) {
-                Text("Drag buttons or use the arrows to reorder them. Turn off the buttons you don't need; their keyboard shortcuts keep working.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Reset") {
-                    orderRaw = ""
-                    hiddenRaw = ""
-                }
-                .controlSize(.small)
-                .disabled(orderRaw.isEmpty && hiddenRaw.isEmpty)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-
-            ForEach(Array(orderedActions.enumerated()), id: \.element) { index, action in
-                VStack(spacing: 0) {
-                    Divider()
-                        .background(Color.white.opacity(0.06))
-                    row(for: action, index: index)
-                }
-                .onDrag {
-                    draggedAction = action
-                    return NSItemProvider(object: action.rawValue as NSString)
-                }
-                .onDrop(
-                    of: [.plainText],
-                    delegate: ActionReorderDropDelegate(
-                        target: action,
-                        draggedAction: $draggedAction,
-                        moveAction: moveAction
-                    )
-                )
-            }
-        }
-    }
-
-    private func row(for action: AnnotationToolbarAction, index: Int) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "line.3.horizontal")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.tertiary)
+        ReorderableVisibilityList(
+            layout: AnnotationToolbarAction.toolbarLayout,
+            orderRaw: $orderRaw,
+            hiddenRaw: $hiddenRaw,
+            hint: "Drag buttons or use the arrows to reorder them. Turn off the buttons you don't need; their keyboard shortcuts keep working."
+        ) { action in
             Image(systemName: action.systemImageName)
                 .font(.system(size: 13, weight: .medium))
                 .frame(width: 22)
             Text(action.localizedName)
                 .font(.system(size: 13))
-            Spacer()
-            Button { move(action, by: -1) } label: {
-                Image(systemName: "chevron.up")
-            }
-            .buttonStyle(.borderless)
-            .disabled(index == 0)
-            .help("Move Up")
-            Button { move(action, by: 1) } label: {
-                Image(systemName: "chevron.down")
-            }
-            .buttonStyle(.borderless)
-            .disabled(index == orderedActions.count - 1)
-            .help("Move Down")
-            Toggle("", isOn: visibilityBinding(for: action))
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .labelsHidden()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(draggedAction == action ? Color.accentColor.opacity(0.12) : Color.clear)
-        .contentShape(Rectangle())
-    }
-
-    private func visibilityBinding(for action: AnnotationToolbarAction) -> Binding<Bool> {
-        Binding(
-            get: { !AnnotationToolbarActionLayout.hiddenActions(from: hiddenRaw).contains(action) },
-            set: { isVisible in
-                var hidden = AnnotationToolbarActionLayout.hiddenActions(from: hiddenRaw)
-                if isVisible { hidden.remove(action) } else { hidden.insert(action) }
-                hiddenRaw = AnnotationToolbarActionLayout.rawValue(for: hidden)
-            }
-        )
-    }
-
-    private func move(_ action: AnnotationToolbarAction, by offset: Int) {
-        var actions = orderedActions
-        guard let from = actions.firstIndex(of: action) else { return }
-        let to = min(max(from + offset, 0), actions.count - 1)
-        guard to != from else { return }
-        actions.remove(at: from)
-        actions.insert(action, at: to)
-        orderRaw = AnnotationToolbarActionLayout.rawValue(forOrder: actions)
-    }
-
-    private func moveAction(_ action: AnnotationToolbarAction, to target: AnnotationToolbarAction) {
-        var actions = orderedActions
-        guard let from = actions.firstIndex(of: action),
-              let to = actions.firstIndex(of: target),
-              from != to else { return }
-        actions.remove(at: from)
-        actions.insert(action, at: to)
-        orderRaw = AnnotationToolbarActionLayout.rawValue(forOrder: actions)
-    }
-}
-
-/// Live reordering while an action row is dragged over another row.
-private struct ActionReorderDropDelegate: DropDelegate {
-    let target: AnnotationToolbarAction
-    @Binding var draggedAction: AnnotationToolbarAction?
-    let moveAction: (AnnotationToolbarAction, AnnotationToolbarAction) -> Void
-
-    func dropEntered(info: DropInfo) {
-        guard let dragged = draggedAction, dragged != target else { return }
-        withAnimation(.easeInOut(duration: 0.15)) {
-            moveAction(dragged, target)
-        }
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        draggedAction = nil
-        return true
     }
 }

@@ -43,7 +43,7 @@ struct AnnotationColorControls: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Color")
+        .floatingHelp("Color")
         .popover(isPresented: $showsPopover, arrowEdge: .bottom) {
             inlineControls
                 .padding(10)
@@ -69,7 +69,7 @@ struct AnnotationColorControls: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .help(Text(color.displayName))
+                .floatingHelp(verbatim: color.displayName)
             }
 
             Button(action: showCustomColorPanel) {
@@ -87,7 +87,7 @@ struct AnnotationColorControls: View {
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .help("Custom Color")
+            .floatingHelp("Custom Color")
 
             Button(action: pickScreenColor) {
                 Image(systemName: "eyedropper")
@@ -97,7 +97,7 @@ struct AnnotationColorControls: View {
                     .background(Circle().fill(Color.primary.opacity(0.08)))
             }
             .buttonStyle(.plain)
-            .help("Pick Color From Screen")
+            .floatingHelp("Pick Color From Screen")
 
             Button(action: copyCurrentHex) {
                 Text(currentColor.hexRGB)
@@ -108,7 +108,7 @@ struct AnnotationColorControls: View {
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
             }
             .buttonStyle(.plain)
-            .help("Copy HEX Color")
+            .floatingHelp("Copy HEX Color")
         }
     }
 

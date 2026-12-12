@@ -109,7 +109,7 @@ struct AnnotationToolbarToolGroup: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("More tools")
+        .floatingHelp("More tools")
         .popover(isPresented: $showsOverflow, arrowEdge: .bottom) {
             HStack(spacing: 4) {
                 ForEach(overflowTools, id: \.self) { tool in
